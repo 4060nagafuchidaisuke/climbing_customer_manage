@@ -24,6 +24,7 @@ class MemberPlan extends Model
         'start_date',
         'end_date',
         'cancelled_at',
+        'voided_at',
     ];
 
     // 型指定
@@ -32,6 +33,7 @@ class MemberPlan extends Model
         'start_date' => 'date',
         'end_date' => 'date',
         'cancelled_at' => 'datetime',
+        'voided_at' => 'datetime',
     ];
 
     // 支払日の指定がなければ、作成した時点を支払日にする（プランは支払いと同時に作るため）
@@ -62,9 +64,12 @@ class MemberPlan extends Model
      * Accessor(良く使う計算値)
      */
 
-    // status を保存せず、cancelled_at / end_date から導出
+    // status を保存せず、voided_at / cancelled_at / end_date から導出
     public function getStatusAttribute(): PlanStatus
     {
+        if ($this->voided_at !== null) {
+            return PlanStatus::VOIDED;
+        }
         if ($this->cancelled_at !== null) {
             return PlanStatus::CANCELLED;
         }

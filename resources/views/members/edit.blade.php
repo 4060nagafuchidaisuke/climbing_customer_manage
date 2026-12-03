@@ -444,6 +444,25 @@
                                               :plan-type="$currentPlanType?->value"
                                               :category="$member->category"
                                               :price-only-when-changed="true" />
+
+                        {{-- 別のプランに変えるとき：前のプランは基本そのまま売上に残る。入力ミスのときだけチェックして売上から外す --}}
+                        @if ($member->activePlan)
+                            <div x-data="{ changed: false }" @plan-selection-changed.window="changed = $event.detail.changed"
+                                 x-show="changed" style="display: none"
+                                 class="mt-4 p-3 rounded-md bg-amber-50 border border-amber-200">
+                                <label class="flex items-start gap-2 text-sm text-gray-700 cursor-pointer">
+                                    <input type="checkbox" name="void_current_plan" value="1" :disabled="! changed"
+                                           @checked(old('void_current_plan'))
+                                           class="mt-0.5 rounded border-gray-300 text-amber-600 focus:ring-amber-500">
+                                    <span>
+                                        今のプラン（{{ $member->activePlan->plan->plan_type->label() }}・¥{{ number_format($member->activePlan->price_paid) }}）は入力ミスなので取り消す
+                                        <span class="block text-xs text-gray-500 mt-0.5">
+                                            チェックすると、今のプランは売上から外れます。乗り換え（お金を受け取った）ときはチェックしないでください。
+                                        </span>
+                                    </span>
+                                </label>
+                            </div>
+                        @endif
                     </div>
 
                     {{-- ボタン --}}

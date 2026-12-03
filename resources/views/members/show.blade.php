@@ -216,14 +216,14 @@
                         <h3 class="font-semibold text-gray-700 mb-4 pb-2 border-b">プラン情報</h3>
                         @forelse($member->memberPlans as $plan)
                             <div class="mb-3 p-3 rounded-md
-                                {{ $plan->status->value === 'active' ? 'bg-green-50 border border-green-200' : 'bg-gray-50 border border-gray-200' }}">
+                                {{ $plan->status->isActive() ? 'bg-green-50 border border-green-200' : 'bg-gray-50 border border-gray-200' }}">
                                 <div class="flex justify-between items-center mb-1">
                                     <span class="text-sm font-medium text-gray-800">
                                         {{ $plan->plan?->plan_type?->label() ?? '—' }}
                                     </span>
                                     <span class="text-xs px-2 py-0.5 rounded-full
-                                        {{ $plan->status->value === 'active' ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-500' }}">
-                                        {{ $plan->status->value }}
+                                        {{ $plan->status->isActive() ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-500' }}">
+                                        {{ $plan->status->label() }}
                                     </span>
                                 </div>
                                 <div class="text-xs text-gray-500">
@@ -231,8 +231,10 @@
                                     {{ $plan->end_date?->format('Y/m/d') ?? '期限なし' }}
                                 </div>
                                 <div class="text-xs text-gray-600 mt-1">
-                                    ¥{{ number_format($plan->price_paid) }}
-                                    @if ($plan->paid_at)
+                                    <span @class(['line-through text-gray-400' => $plan->voided_at])>¥{{ number_format($plan->price_paid) }}</span>
+                                    @if ($plan->voided_at)
+                                        <span class="text-red-500">（{{ $plan->voided_at->format('Y/m/d') }} 取り消し・売上に入りません）</span>
+                                    @elseif ($plan->paid_at)
                                         <span class="text-gray-500">（{{ $plan->paid_at->format('Y/m/d') }} 支払い）</span>
                                     @endif
                                 </div>
