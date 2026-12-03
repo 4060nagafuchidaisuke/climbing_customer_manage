@@ -27,7 +27,13 @@ background="images/Profile_Details_.webp"
                     @forelse ($details as $mp)
                         <tr>
                             <td class="px-6 py-4">{{ $mp->member->full_name }}</td>
-                            <td class="px-6 py-4">{{ $mp->plan->plan_type->label() }}</td>
+                            <td class="px-6 py-4">
+                                {{ $mp->plan->plan_type->label() }}
+                                {{-- 乗り換えたプランも、お金は受け取っているので売上に入る --}}
+                                @if ($mp->cancelled_at)
+                                    <span class="ml-1 text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">乗り換え済み</span>
+                                @endif
+                            </td>
                             <td class="px-6 py-4 text-right">¥{{ number_format($mp->price_paid) }}</td>
                             <td class="px-6 py-4">{{ $mp->paid_at?->format('Y/m/d H:i') }}</td>
                             <td class="px-6 py-4 text-gray-600">

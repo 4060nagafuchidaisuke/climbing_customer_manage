@@ -128,7 +128,7 @@ class MemberController extends Controller
         $validated = $request->validated();
 
         // プランに関わる項目は会員情報とは別に扱うので分離する
-        unset($validated['plan_type'], $validated['plan_price'], $validated['plan_start_date'], $validated['plan_end_date']);
+        unset($validated['plan_type'], $validated['plan_price'], $validated['void_current_plan'], $validated['plan_start_date'], $validated['plan_end_date']);
 
         // 会員情報の編集
         $member->update($validated);
@@ -148,7 +148,8 @@ class MemberController extends Controller
             try {
                 // 料金欄が空なら料金表どおり（月パスは継続割も自動）
                 $price = $request->filled('plan_price') ? $request->integer('plan_price') : null;
-                $service->change($member, $planType, $price);
+                // 「今のプランは入力ミス」にチェックがあれば、前のプランを売上から外す
+                $service->change($member, $planType, $price, $request->boolean('void_current_plan'));
             } catch (DomainException $e) {
                 return back()->with('error', $e->getMessage())->withInput();
             }

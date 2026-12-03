@@ -141,10 +141,10 @@ class MonthlyStepPriceTest extends TestCase
         $this->assertSame(10000, $preview['price']);
     }
 
-    public function test_解約した月パスは数えない(): void
+    public function test_入力ミスで取り消した月パスは数えない(): void
     {
         $member = $this->member();
-        $this->addPass($member, PlanType::MONTHLY, '2026-10-10', '2026-11-09', ['cancelled_at' => '2026-10-20 10:00:00']);
+        $this->addPass($member, PlanType::MONTHLY, '2026-10-10', '2026-11-09', ['cancelled_at' => '2026-10-10 10:00:00', 'voided_at' => '2026-10-10 10:00:00']);
         $this->addPass($member, PlanType::MONTHLY, '2026-11-12', '2026-12-12');
 
         $this->assertSame(2, app(MemberPlanService::class)->renewalPreview($member)['month_number']);

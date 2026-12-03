@@ -92,7 +92,7 @@ class MemberPlanService
     /**
      * 月パスを $startDate から始めると「続けて何か月目」になるか（月パス以外は null）
      * それより前の月パスを新しい順にたどり、すき間（期限切れから次の開始まで）が猶予日数以内なら続いているとみなす
-     * 解約したプランは数えない。アプリ導入前からの会員は履歴がないので1か月目になる（スタッフが料金を手で直す）
+     * 入力ミスで取り消したプランは数えない（乗り換えたプランは、使った分として数える）。アプリ導入前からの会員は履歴がないので1か月目になる（スタッフが料金を手で直す）
      */
     public function monthNumberFor(Member $member, PlanType $planType, Carbon $startDate): ?int
     {
@@ -104,7 +104,7 @@ class MemberPlanService
 
         $previousPasses = MemberPlan::query()
             ->where('member_id', $member->id)
-            ->whereNull('cancelled_at')
+            ->whereNull('voided_at')
             ->whereHas('plan', fn ($q) => $q->where('plan_type', PlanType::MONTHLY))
             ->whereDate('start_date', '<', $startDate)
             ->orderByDesc('start_date')
@@ -145,8 +145,10 @@ class MemberPlanService
      * 会員のプランを乗り換える（今のactiveを解約し、新プランを作成）
      * 料金は $price を渡せばその金額（スタッフが手で直したとき）、null なら料金表どおり
      * （月パスは、前の月パスから猶予日数以内なら継続割の料金）
+     * 前のプランは使えなくなるが、お金は受け取っているので売上に残る
+     * $voidCurrent が true なら、前のプランは入力ミスとして取り消す（売上から外す）
      */
-    public function change(Member $member, PlanType $planType, ?int $price = null): MemberPlan
+    public function change(Member $member, PlanType $planType, ?int $price = null, bool $voidCurrent = false): MemberPlan
     {
         // 1〜2. 会員区分(category) → 料金階層(price_tier) → plansマスタから該当プランを特定
         $plan = $this->findPlan($member, $planType);
@@ -160,12 +162,15 @@ class MemberPlanService
         $price ??= $plan->priceForMonth($this->monthNumberFor($member, $planType, $startDate) ?? 1);
 
         // 4. 「解約して乗り換え」を1つの取引として実行
-        return DB::transaction(function () use ($member, $plan, $price, $startDate, $endDate) {
-            // 今のactiveなプランをすべて解約
+        return DB::transaction(function () use ($member, $plan, $price, $startDate, $endDate, $voidCurrent) {
+            // 今のactiveなプランをすべて使えなくする（入力ミスなら取り消しの印も付けて売上から外す）
             MemberPlan::query()
                 ->where('member_id', $member->id)
                 ->active()
-                ->update(['cancelled_at' => now()]);
+                ->update(array_filter([
+                    'cancelled_at' => now(),
+                    'voided_at' => $voidCurrent ? now() : null,
+                ]));
 
             // 新しいプランを作成して返す
             return MemberPlan::create([

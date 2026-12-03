@@ -12,7 +12,7 @@ class SalesReportService
     public function dailyTotals(?string $from = null, ?string $to = null)
     {
         return MemberPlan::query() // query():データベースに対して直接SQLクエリを実行し、その結果を PDOStatement オブジェクトとして返す
-            ->whereNull('cancelled_at') // whenNull:指定したカラムの値が NULL であるレコードを抽出
+            ->whereNull('voided_at') // 入力ミスで取り消したものだけ除く（乗り換えたプランもお金は受け取っているので入れる）
             ->when($from, fn ($q) => $q->whereDate('paid_at', '>=', $from)) // whereDate():日付を条件にデータを取得する
             ->when($to, fn ($q) => $q->whereDate('paid_at', '<=', $to))
             ->selectRaw('DATE(paid_at) as paid_date, SUM(price_paid) as total, COUNT(*) as count') // selectRaw():SQLの集計関数SUM, COUNTなど）や複雑な式（CASE文など）を直接記述できるメソッド
@@ -25,7 +25,7 @@ class SalesReportService
     public function monthlyTotals(?string $from = null, ?string $to = null)
     {
         return MemberPlan::query()
-            ->whereNull('cancelled_at') // 既存そのまま：キャンセル除外
+            ->whereNull('voided_at') // 入力ミスで取り消したものだけ除く（乗り換えたプランもお金は受け取っているので入れる）
             ->when($from, fn ($q) => $q->whereDate('paid_at', '>=', $from))
             ->when($to, fn ($q) => $q->whereDate('paid_at', '<=', $to))
             ->selectRaw("DATE_FORMAT(paid_at, '%Y-%m') as month, SUM(price_paid) as total, COUNT(*) as count")
@@ -38,7 +38,7 @@ class SalesReportService
     public function byPlanType(?string $from = null, ?string $to = null)
     {
         return MemberPlan::query()
-            ->whereNull('member_plans.cancelled_at')
+            ->whereNull('member_plans.voided_at')
             ->when($from, fn ($q) => $q->whereDate('paid_at', '>=', $from))
             ->when($to, fn ($q) => $q->whereDate('paid_at', '<=', $to))
             ->join('plans', 'member_plans.plan_id', '=', 'plans.id')
@@ -52,7 +52,7 @@ class SalesReportService
     public function byPriceTier(?string $from = null, ?string $to = null)
     {
         return MemberPlan::query()
-            ->whereNull('member_plans.cancelled_at')
+            ->whereNull('member_plans.voided_at')
             ->when($from, fn ($q) => $q->whereDate('paid_at', '>=', $from))
             ->when($to, fn ($q) => $q->whereDate('paid_at', '<=', $to))
             ->join('plans', 'member_plans.plan_id', '=', 'plans.id')
@@ -66,7 +66,7 @@ class SalesReportService
     public function summary(?string $from = null, ?string $to = null)
     {
         return MemberPlan::query()
-            ->whereNull('member_plans.cancelled_at')
+            ->whereNull('member_plans.voided_at')
             ->when($from, fn ($q) => $q->whereDate('paid_at', '>=', $from))
             ->when($to, fn ($q) => $q->whereDate('paid_at', '<=', $to))
             ->join('plans', 'member_plans.plan_id', '=', 'plans.id')
@@ -78,7 +78,7 @@ class SalesReportService
     public function details(?string $date = null, ?string $month = null, ?string $planType = null, ?string $priceTier = null, ?string $from = null, ?string $to = null)
     {
         return MemberPlan::query()
-            ->whereNull('cancelled_at')
+            ->whereNull('voided_at') // 入力ミスで取り消したものだけ除く（乗り換えたプランもお金は受け取っているので入れる）
             ->when($date, fn ($q) => $q->whereDate('paid_at', $date))
             ->when($month, fn ($q) => $q->whereRaw("DATE_FORMAT(paid_at, '%Y-%m') = ?", [$month]))
             ->when($from, fn ($q) => $q->whereDate('paid_at', '>=', $from))
