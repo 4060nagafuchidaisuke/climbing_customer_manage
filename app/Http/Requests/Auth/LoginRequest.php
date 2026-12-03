@@ -42,7 +42,10 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        if (! Auth::attempt($this->only('staff_code', 'password'), $this->boolean('remember'))) {
+        // 無効（is_active = false）にしたスタッフはログインできない
+        $credentials = [...$this->only('staff_code', 'password'), 'is_active' => true];
+
+        if (! Auth::attempt($credentials, $this->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([

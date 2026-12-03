@@ -12,6 +12,9 @@ use Illuminate\Support\Facades\DB;
 
 class MemberPlanService
 {
+    // 「継続」を続けて押したとみなす秒数（この間の2回目は受け付けない）
+    public const DOUBLE_SUBMIT_SECONDS = 10;
+
     /**
      * 期間パス（月パス・15日パス・半年パス）を同じパスで継続する（料金を受け取った前提）
      * まだ期間内なら今の終了日の翌日から、期限切れなら今日から、次の期間を作る
@@ -20,20 +23,40 @@ class MemberPlanService
      */
     public function renew(Member $member, ?int $price = null): MemberPlan
     {
-        $renewal = $this->renewalPreview($member);
+        return DB::transaction(function () use ($member, $price) {
+            // 同じ会員の継続・プラン変更が同時に走らないよう、会員の行をロックしてから今のプランを読む
+            $this->lockMember($member);
 
-        if ($renewal === null) {
-            throw new DomainException('継続できるのは、月パス・15日パス・半年パスを使っていて、会員区分が設定されている会員だけです。');
-        }
+            // ボタンの二度押し：直前に支払いを受けたばかりなら、もう一度継続しない（売上が二重になるのを防ぐ）
+            $justCreated = MemberPlan::query()
+                ->where('member_id', $member->id)
+                ->where('paid_at', '>=', now()->subSeconds(self::DOUBLE_SUBMIT_SECONDS))
+                ->exists();
+            if ($justCreated) {
+                throw new DomainException('たった今プランを登録したばかりです。二度押ししていないか、会員詳細で確認してください。');
+            }
 
-        return MemberPlan::create([
-            'member_id' => $member->id,
-            'plan_id' => $renewal['plan']->id,
-            'price_paid' => $price ?? $renewal['price'],
-            'paid_at' => now(), // 売上は継続した（支払った）日に入る
-            'start_date' => $renewal['start_date'],
-            'end_date' => $renewal['end_date'],
-        ]);
+            $renewal = $this->renewalPreview($member);
+
+            if ($renewal === null) {
+                throw new DomainException('継続できるのは、月パス・15日パス・半年パスを使っていて、会員区分が設定されている会員だけです。');
+            }
+
+            return MemberPlan::create([
+                'member_id' => $member->id,
+                'plan_id' => $renewal['plan']->id,
+                'price_paid' => $price ?? $renewal['price'],
+                'paid_at' => now(), // 売上は継続した（支払った）日に入る
+                'start_date' => $renewal['start_date'],
+                'end_date' => $renewal['end_date'],
+            ]);
+        });
+    }
+
+    // 会員の行をロックする（トランザクションの中で呼ぶ）。同じ会員への処理を1つずつ順番にする
+    private function lockMember(Member $member): void
+    {
+        Member::query()->whereKey($member->id)->lockForUpdate()->first();
     }
 
     /**
@@ -146,7 +169,8 @@ class MemberPlanService
      * 料金は $price を渡せばその金額（スタッフが手で直したとき）、null なら料金表どおり
      * （月パスは、前の月パスから猶予日数以内なら継続割の料金）
      * 前のプランは使えなくなるが、お金は受け取っているので売上に残る
-     * $voidCurrent が true なら、前のプランは入力ミスとして取り消す（売上から外す）
+     * $voidCurrent が true なら、直前に入れたプラン（使えるもののうち最新の1件）を入力ミスとして取り消す（売上から外す）
+     * 先払いした継続分など、それより前のプランは乗り換え扱いで売上に残る
      */
     public function change(Member $member, PlanType $planType, ?int $price = null, bool $voidCurrent = false): MemberPlan
     {
@@ -163,14 +187,19 @@ class MemberPlanService
 
         // 4. 「解約して乗り換え」を1つの取引として実行
         return DB::transaction(function () use ($member, $plan, $price, $startDate, $endDate, $voidCurrent) {
-            // 今のactiveなプランをすべて使えなくする（入力ミスなら取り消しの印も付けて売上から外す）
-            MemberPlan::query()
+            $this->lockMember($member);
+
+            $activePlans = MemberPlan::query()
                 ->where('member_id', $member->id)
-                ->active()
-                ->update(array_filter([
-                    'cancelled_at' => now(),
-                    'voided_at' => $voidCurrent ? now() : null,
-                ]));
+                ->active();
+
+            // 入力ミスなら、最新の1件にだけ取り消しの印を付けて売上から外す
+            if ($voidCurrent) {
+                (clone $activePlans)->latest('id')->first()?->update(['voided_at' => now()]);
+            }
+
+            // 今のactiveなプランをすべて使えなくする（乗り換え。売上には残る）
+            $activePlans->update(['cancelled_at' => now()]);
 
             // 新しいプランを作成して返す
             return MemberPlan::create([

@@ -64,7 +64,8 @@ class UpdateMemberRequest extends FormRequest
             'gender' => ['nullable', Rule::enum(Gender::class)],
 
             // SNS アカウント名も入れられるよう 'email' 形式チェックは外し、文字列としてだけ検証する
-            'email' => ['nullable', 'string', 'max:255'],
+            // ほかの会員と同じにすると DB の重複エラー（500）になるので、ここで止める（自分自身は除く）
+            'email' => ['nullable', 'string', 'max:255', Rule::unique('members', 'email')->ignore($this->route('member'))],
             'contact_type' => ['nullable', Rule::enum(ContactType::class), 'required_with:email'],
             'postal_code' => ['nullable', 'string', 'max:10'],
             'address' => ['nullable', 'string', 'max:255'],

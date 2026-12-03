@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\EnsureGuestFormOpened;
 use App\Http\Requests\GuestRegistrationRequest;
 use App\Services\MemberRegistrationService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\URL;
 
 class GuestRegistrationController extends Controller
 {
@@ -12,6 +14,9 @@ class GuestRegistrationController extends Controller
     public function create()
     {
         $data = session('guest_member', []);   // ← キー名はconfirm側と合わせる
+
+        // QR（署名付き URL）から開いたことを記録する。確認・登録はこれがないと進めない
+        session()->put(EnsureGuestFormOpened::SESSION_KEY, true);
 
         return view('guest.create', compact('data'));
     }
@@ -25,12 +30,10 @@ class GuestRegistrationController extends Controller
         // セッションに一時保管
         session()->put('guest_member', $validated);
 
-        // 「修正で戻る」用に、元の署名付きURLも保管 ★2
-        session()->put('guest_signed_url', $request->input('signed_url'));
-
-        // 確認画面へ
+        // 確認画面へ。「修正する」の戻り先はサーバーで作り直す（送られてきた URL は使わない）
         return view('guest.confirm', [
             'data' => $validated,
+            'backUrl' => URL::signedRoute('register.guest.form'),
         ]);
     }
 
@@ -46,7 +49,7 @@ class GuestRegistrationController extends Controller
         $member = $registration->create($data);
 
         // session クリア
-        session()->forget(['guest_member', 'guest_signed_url']);
+        session()->forget('guest_member');
 
         // 会員番号を flash（完了画面で表示）
         session()->flash('registered_code', $member->member_code);

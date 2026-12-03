@@ -27,7 +27,6 @@
 
             <form method="POST" action="{{ route('register.guest.confirm') }}">
                 @csrf
-                <input type="hidden" name="signed_url" value="{{ url()->full() }}">
 
                 <div class="space-y-6">
 

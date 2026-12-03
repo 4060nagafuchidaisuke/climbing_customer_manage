@@ -397,6 +397,7 @@
                                     @endphp
                                     <div x-data="{
                                             changed: false,
+                                            sending: false,
                                             price: @js((string) $renewPrice),
                                             yen() { return '¥' + Number(this.price || 0).toLocaleString(); },
                                          }"
@@ -420,8 +421,8 @@
                                         @error('price')
                                             <p class="text-red-500 text-xs -mt-2 mb-3">{{ $message }}</p>
                                         @enderror
-                                        <button type="submit" form="renew-form" :disabled="changed"
-                                                @click="if (! confirm(@js($renewLabel) + 'を継続します（' + yen() + ' を受け取りましたか？）。よろしいですか？')) $event.preventDefault()"
+                                        <button type="submit" form="renew-form" :disabled="changed || sending"
+                                                @click="if (! confirm(@js($renewLabel) + 'を継続します（' + yen() + ' を受け取りましたか？）。よろしいですか？')) { $event.preventDefault(); return; } $nextTick(() => sending = true)"
                                                 class="px-4 py-2 bg-emerald-600 text-white text-sm rounded-md hover:bg-emerald-500 transition
                                                        disabled:bg-gray-300 disabled:cursor-not-allowed">
                                             {{ $renewLabel }}を継続する（<span x-text="yen()">¥{{ number_format((int) $renewPrice) }}</span>）

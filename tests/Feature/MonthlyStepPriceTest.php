@@ -94,12 +94,15 @@ class MonthlyStepPriceTest extends TestCase
         $this->addPass($member, PlanType::MONTHLY, '2026-11-16', '2026-12-16');
         $service = app(MemberPlanService::class);
 
+        // 続けて押すと二度押し扱いになるので、1回ごとに少し時間をおく
         $second = $service->renew($member);
         $this->assertSame(11000, $second->price_paid);
 
+        Carbon::setTestNow(now()->addMinute());
         $third = $service->renew($member);
         $this->assertSame(10000, $third->price_paid);
 
+        Carbon::setTestNow(now()->addMinute());
         $fourth = $service->renew($member);
         $this->assertSame(10000, $fourth->price_paid);
     }
