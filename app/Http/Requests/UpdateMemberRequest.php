@@ -75,6 +75,8 @@ class UpdateMemberRequest extends FormRequest
             // 会員（登録料支払い済み）か、ビジターか。選べるプランが変わるので、プランを選ぶときは必須
             'registration_fee_paid' => ['nullable', 'required_with:plan_type', 'boolean'],
             'plan_type' => ['nullable', Rule::enum(PlanType::class), new PlanMatchesRegistrationFee],
+            // 料金を手で決めるとき（空欄なら料金表どおり。月パスは継続割も自動）
+            'plan_price' => ['nullable', 'integer', 'min:0', 'max:1000000'],
 
             // 今の期間パスの開始日・終了日（スタッフが直せる）
             'plan_start_date' => ['nullable', 'date', 'required_with:plan_end_date'],
@@ -129,6 +131,7 @@ class UpdateMemberRequest extends FormRequest
             'emergency_phone' => '緊急連絡先電話番号',
             'registration_fee_paid' => '会員／ビジター',
             'plan_type' => '利用プラン',
+            'plan_price' => '料金',
             'plan_start_date' => 'パスの開始日',
             'plan_end_date' => 'パスの終了日',
         ];

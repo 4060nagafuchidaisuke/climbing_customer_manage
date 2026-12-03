@@ -45,6 +45,13 @@
                                         <div class="font-semibold text-gray-800">
                                             ¥{{ number_format($plan->price) }}
                                         </div>
+                                        {{-- 月パスの継続割（2か月目／3か月目以降） --}}
+                                        @if ($plan->price_second_month !== null || $plan->price_from_third_month !== null)
+                                            <div class="text-xs text-emerald-700 leading-relaxed">
+                                                2か月目 ¥{{ number_format($plan->priceForMonth(2)) }}<br>
+                                                3か月目〜 ¥{{ number_format($plan->priceForMonth(3)) }}
+                                            </div>
+                                        @endif
                                         @unless ($plan->is_active)
                                             <div class="text-xs text-red-500">無効</div>
                                         @endunless

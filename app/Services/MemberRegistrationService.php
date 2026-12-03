@@ -48,6 +48,10 @@ class MemberRegistrationService
                 $data['climbing_level'] = ClimbingExperience::from($data['climbing_experience'])->initialLevel();
             }
 
+            // プランの料金（手で決めたとき）は会員情報ではないので分けておく
+            $planPrice = isset($data['plan_price']) && $data['plan_price'] !== '' ? (int) $data['plan_price'] : null;
+            unset($data['plan_price']);
+
             $member = Member::create($data);
 
             $member->waivers()->create([
@@ -59,7 +63,7 @@ class MemberRegistrationService
 
             // プランは任意：店員登録は選ぶ／お客さん登録は無し
             if (! empty($data['plan_type'])) {
-                $this->planService->change($member, PlanType::from($data['plan_type']));
+                $this->planService->change($member, PlanType::from($data['plan_type']), $planPrice);
             }
 
             return $member;

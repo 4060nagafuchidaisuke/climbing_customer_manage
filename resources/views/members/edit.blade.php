@@ -390,13 +390,41 @@
 
                                 {{-- 継続（同じパスのみ。下のプルダウンで別のプランを選んでいる間は押せない） --}}
                                 @if ($renewal)
-                                    <div x-data="{ changed: false }" @plan-selection-changed.window="changed = $event.detail.changed"
+                                    {{-- 料金は料金表どおり（月パスは何か月目かで継続割）を最初から入れておき、スタッフが手で直せる --}}
+                                    @php
+                                        $renewLabel = $renewal['plan']->plan_type->label();
+                                        $renewPrice = old('price', $renewal['price']);
+                                    @endphp
+                                    <div x-data="{
+                                            changed: false,
+                                            price: @js((string) $renewPrice),
+                                            yen() { return '¥' + Number(this.price || 0).toLocaleString(); },
+                                         }"
+                                         @plan-selection-changed.window="changed = $event.detail.changed"
                                          class="pt-4 border-t border-gray-200">
+                                        <label for="renew-price" class="block text-sm font-medium text-gray-700 mb-1">
+                                            継続の料金
+                                            @if ($renewal['month_number'])
+                                                <span class="ml-1 text-xs font-normal text-emerald-700">
+                                                    {{ $renewal['month_number'] >= 3 ? '3か月目以降' : $renewal['month_number'].'か月目' }}の料金（料金表 ¥{{ number_format($renewal['price']) }}）
+                                                </span>
+                                            @endif
+                                        </label>
+                                        <div class="flex flex-wrap items-center gap-2 mb-3">
+                                            <span class="text-gray-500">¥</span>
+                                            <input type="number" id="renew-price" name="price" form="renew-form" min="0" step="1"
+                                                   value="{{ $renewPrice }}" x-model="price"
+                                                   class="w-36 rounded-md border-gray-300 shadow-sm text-sm focus:ring-slate-500 focus:border-slate-500">
+                                            <span class="text-xs text-gray-500">実際に受け取った金額に直せます</span>
+                                        </div>
+                                        @error('price')
+                                            <p class="text-red-500 text-xs -mt-2 mb-3">{{ $message }}</p>
+                                        @enderror
                                         <button type="submit" form="renew-form" :disabled="changed"
-                                                onclick="return confirm('{{ $renewal['plan']->plan_type->label() }}を継続します（¥{{ number_format($renewal['plan']->price) }} を受け取りましたか？）。よろしいですか？');"
+                                                @click="if (! confirm(@js($renewLabel) + 'を継続します（' + yen() + ' を受け取りましたか？）。よろしいですか？')) $event.preventDefault()"
                                                 class="px-4 py-2 bg-emerald-600 text-white text-sm rounded-md hover:bg-emerald-500 transition
                                                        disabled:bg-gray-300 disabled:cursor-not-allowed">
-                                            {{ $renewal['plan']->plan_type->label() }}を継続する（¥{{ number_format($renewal['plan']->price) }}）
+                                            {{ $renewLabel }}を継続する（<span x-text="yen()">¥{{ number_format((int) $renewPrice) }}</span>）
                                         </button>
                                         <p class="text-xs text-gray-600 mt-2">
                                             継続後の期間：{{ $renewal['start_date']->format('Y/m/d') }} 〜 {{ $renewal['end_date']->format('Y/m/d') }}
@@ -414,7 +442,8 @@
                         @php($currentPlanType = $member->activePlan?->plan->plan_type)
                         <x-member.plan-select :paid="$member->registration_fee_paid ?? ($currentPlanType ? ! $currentPlanType->isForVisitor() : null)"
                                               :plan-type="$currentPlanType?->value"
-                                              :category="$member->category" />
+                                              :category="$member->category"
+                                              :price-only-when-changed="true" />
                     </div>
 
                     {{-- ボタン --}}

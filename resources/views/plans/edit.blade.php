@@ -20,12 +20,35 @@ background="images/Profile_Details_.webp"
                     @csrf
                     @method('PUT')
 
-                    {{-- 料金 --}}
-                    <label class="block text-sm font-medium">料金</label>
-                    <input type="number" name="price"
+                    @php($isMonthly = $plan->plan_type === \App\Enums\PlanType::MONTHLY)
+
+                    {{-- 料金（月パスは初月の料金） --}}
+                    <label class="block text-sm font-medium">{{ $isMonthly ? '初月の料金' : '料金' }}</label>
+                    <input type="number" name="price" min="0"
                            value="{{ old('price', $plan->price) }}"
                            class="mt-1 w-full border rounded px-3 py-2">
                     @error('price') <p class="text-red-500 text-xs">{{ $message }}</p> @enderror
+
+                    {{-- 月パスの継続割：続けて使うと2か月目・3か月目以降は安くなる --}}
+                    @if ($isMonthly)
+                        <label class="block text-sm font-medium mt-4">2か月目の料金</label>
+                        <input type="number" name="price_second_month" min="0"
+                               value="{{ old('price_second_month', $plan->price_second_month) }}"
+                               placeholder="空欄なら初月と同じ"
+                               class="mt-1 w-full border rounded px-3 py-2">
+                        @error('price_second_month') <p class="text-red-500 text-xs">{{ $message }}</p> @enderror
+
+                        <label class="block text-sm font-medium mt-4">3か月目以降の料金</label>
+                        <input type="number" name="price_from_third_month" min="0"
+                               value="{{ old('price_from_third_month', $plan->price_from_third_month) }}"
+                               placeholder="空欄なら2か月目と同じ"
+                               class="mt-1 w-full border rounded px-3 py-2">
+                        @error('price_from_third_month') <p class="text-red-500 text-xs">{{ $message }}</p> @enderror
+
+                        <p class="mt-2 text-xs text-gray-500">
+                            前の月パスが切れてから{{ config('members.monthly_renewal_grace_days') }}日以内に次の月パスを始めると「続けている」とみなし、2か月目・3か月目以降の料金になります。
+                        </p>
+                    @endif
 
                     {{-- 有効フラグ：hidden とチェックボックスのセット --}}
                     <div class="mt-4">

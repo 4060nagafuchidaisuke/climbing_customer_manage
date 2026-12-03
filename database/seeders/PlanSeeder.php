@@ -16,7 +16,7 @@ class PlanSeeder extends Seeder
     {
         // 料金表
         $matrix = [
-            //                              一般   大学生   ｼﾆｱ  キッズ
+            //                              一般   大学生   ｼﾆｱ  高校生以下
             PlanType::VISITOR_1DAY->value => [2600, 2600, 2600, 2600],
             PlanType::VISITOR_MINUTS_120->value => [2200,  2200, 2200, 2200],
             PlanType::ONE_DAY->value => [2100,  1900,  1900,   1600],
@@ -24,6 +24,14 @@ class PlanSeeder extends Seeder
             PlanType::MONTHLY->value => [12000, 10000, 10000, 9000],
             PlanType::FIFTEEN_DAY->value => [6000,  5000,  5000,  4500],
             PlanType::HALF_YEAR->value => [58000, 49000, 49000, 43000],
+        ];
+
+        // 月パスの継続割：[2か月目, 3か月目以降]（列の並びは上と同じ）
+        $monthlySteps = [
+            [11000, 10000],
+            [9000, 8000],
+            [9000, 8000],
+            [8000, 7000],
         ];
 
         // 列の並び。上の配列のインデックス0/1/2 と対応させる。
@@ -47,6 +55,8 @@ class PlanSeeder extends Seeder
                     [
                         'name' => $tier->label().' '.$planType->label(),
                         'price' => $prices[$i],
+                        'price_second_month' => $planType === PlanType::MONTHLY ? $monthlySteps[$i][0] : null,
+                        'price_from_third_month' => $planType === PlanType::MONTHLY ? $monthlySteps[$i][1] : null,
                         'is_active' => true,
                         'sort_order' => $sort++,
                     ]);

@@ -82,6 +82,14 @@
                                     <dt class="w-32 text-gray-500 shrink-0">利用タイプ</dt>
                                     <dd class="text-gray-800">{{ \App\Enums\PlanType::tryFrom($data['plan_type'] ?? '')?->shortLabel() ?? '選択なし' }}</dd>
                                 </div>
+                                @if (! empty($data['plan_type']))
+                                    <div class="flex">
+                                        <dt class="w-32 text-gray-500 shrink-0">料金</dt>
+                                        <dd class="text-gray-800">
+                                            {{ ($data['plan_price'] ?? null) !== null ? '¥'.number_format((int) $data['plan_price']).'（手で決めた金額）' : '料金表どおり' }}
+                                        </dd>
+                                    </div>
+                                @endif
                                 <div class="flex">
                                     <dt class="w-32 text-gray-500 shrink-0">メールアドレス</dt>
                                     <dd class="text-gray-800">{{ $data['email'] ?? '未入力' }}</dd>

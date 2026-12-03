@@ -324,7 +324,8 @@
                         {{-- 会員かビジターかを選ぶと、選べる利用タイプだけがプルダウンに出る --}}
                         <x-member.plan-select :paid="$data['registration_fee_paid'] ?? null"
                                               :plan-type="$data['plan_type'] ?? null"
-                                              :category="$data['category'] ?? null" />
+                                              :category="$data['category'] ?? null"
+                                              :price="$data['plan_price'] ?? null" />
                     </div>
 
                     {{-- 注意フラグ --}}
