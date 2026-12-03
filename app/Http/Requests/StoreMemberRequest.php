@@ -61,6 +61,8 @@ class StoreMemberRequest extends FormRequest
             // 会員（登録料支払い済み）か、ビジターか。選べるプランが変わるので、プランを選ぶときは必須
             'registration_fee_paid' => ['nullable', 'required_with:plan_type', 'boolean'],
             'plan_type' => ['nullable', Rule::enum(PlanType::class), new PlanMatchesRegistrationFee],
+            // 料金を手で決めるとき（空欄なら料金表どおり。月パスは継続割も自動）
+            'plan_price' => ['nullable', 'integer', 'min:0', 'max:1000000'],
 
             // 任意の項目
             'birth_date' => ['nullable', 'date', 'before:today'],
@@ -126,6 +128,7 @@ class StoreMemberRequest extends FormRequest
             'category' => '会員区分',
             'registration_fee_paid' => '会員／ビジター',
             'plan_type' => '利用タイプ',
+            'plan_price' => '料金',
             'guardian_name' => '保護者氏名',
             'guardian_phone' => '保護者連絡先',
             'emergency_name' => '緊急連絡先氏名',

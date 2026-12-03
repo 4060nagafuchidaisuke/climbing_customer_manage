@@ -1,13 +1,15 @@
 {{--
     会員登録・編集画面の「プランの選択」
     先に「会員（登録料支払い済み）／ビジター」を選び、その人が選べる利用タイプだけをプルダウンに出す
-    使い方：<x-member.plan-select :paid="true/false/null" :plan-type="現在のプランの値 or null" :category="会員区分 or null" />
+    使い方：<x-member.plan-select :paid="true/false/null" :plan-type="現在のプランの値 or null" :category="会員区分 or null"
+                                  :price="手で決めた料金 or null" :price-only-when-changed="true/false" />
+    料金欄（plan_price）は空欄なら料金表どおり（月パスは継続割も自動）。編集画面ではプランを変えるときだけ出す
     料金は「利用タイプ × 会員区分」で決まるので、会員区分もこの中（利用タイプの下）に出す
 
     プルダウンは会員用とビジター用の2つをサーバーで作っておき、選んだ方だけを表示・送信する
     （見えていない方は disabled にするので送信されない）
 --}}
-@props(['paid' => null, 'planType' => null, 'category' => null])
+@props(['paid' => null, 'planType' => null, 'category' => null, 'price' => null, 'priceOnlyWhenChanged' => false])
 
 @php
     // 会員かビジターかは '1' / '0' / ''（未選択）の文字列にそろえる（Alpine.js とラジオの value に合わせる）
@@ -17,6 +19,7 @@
         default => (string) $currentPaid,
     };
     $currentPlan = (string) old('plan_type', $planType);
+    $currentPrice = (string) old('plan_price', $price);
     $currentCategory = old('category', $category instanceof \BackedEnum ? $category->value : $category);
 
     $groups = [
@@ -32,6 +35,11 @@
         plan: @js($currentPlan),
         initialPaid: @js($currentPaid),
         initialPlan: @js($currentPlan),
+        onlyWhenChanged: @js((bool) $priceOnlyWhenChanged),
+        showPrice() {
+            if (this.plan === '') return false;
+            return ! this.onlyWhenChanged || this.paid !== this.initialPaid || this.plan !== this.initialPlan;
+        },
         notify() {
             $dispatch('plan-selection-changed', { changed: this.paid !== this.initialPaid || this.plan !== this.initialPlan });
         },
@@ -96,6 +104,23 @@
     @error('plan_type')
         <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
     @enderror
+
+    {{-- 料金（手で決めるときだけ入れる。見えていないときは送信しない） --}}
+    <div x-show="showPrice()" @if ($currentPlan === '' || $priceOnlyWhenChanged) style="display: none" @endif class="mt-4">
+        <label for="plan-price" class="block text-sm font-medium text-gray-700 mb-1">
+            料金 <span class="text-xs text-gray-500">※空欄なら料金表どおり（月パスは継続割も自動で計算）</span>
+        </label>
+        <div class="flex items-center gap-2">
+            <span class="text-gray-500">¥</span>
+            <input type="number" id="plan-price" name="plan_price" min="0" step="1"
+                   value="{{ $currentPrice }}" :disabled="! showPrice()"
+                   placeholder="料金表どおり"
+                   class="w-40 rounded-md border-gray-300 shadow-sm text-sm focus:ring-slate-500 focus:border-slate-500">
+        </div>
+        @error('plan_price')
+            <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
+        @enderror
+    </div>
 
     {{-- 会員区分（料金の区分）。利用タイプと合わせて料金が決まるので、すぐ下に置く --}}
     <label class="block text-sm font-medium text-gray-700 mt-4 mb-1">

@@ -88,7 +88,8 @@ class PassRenewalTest extends TestCase
         $renewed = $plans[1];
         $this->assertSame('2026-12-17', $renewed->start_date->format('Y-m-d'));
         $this->assertSame('2027-01-16', $renewed->end_date->format('Y-m-d'));
-        $this->assertSame($this->plan(PlanType::MONTHLY)->price, $renewed->price_paid);
+        // 月パスを続けたので2か月目の料金（継続割）
+        $this->assertSame($this->plan(PlanType::MONTHLY)->priceForMonth(2), $renewed->price_paid);
 
         // 開始日（12/17）ではなく、支払った今日（12/10）の売上に入る
         $today = app(SalesReportService::class)->summary('2026-12-10', '2026-12-10');
@@ -120,12 +121,14 @@ class PassRenewalTest extends TestCase
     public function test_編集画面に継続ボタンと継続後の期間・料金が出る(): void
     {
         $member = $this->memberWithPass(PlanType::MONTHLY, '2026-12-16');
-        $price = number_format($this->plan(PlanType::MONTHLY)->price);
+        $price = $this->plan(PlanType::MONTHLY)->priceForMonth(2);
 
         $this->actingAs(Staff::factory()->create())
             ->get(route('members.edit', $member))
             ->assertOk()
-            ->assertSee("月パスを継続する（¥{$price}）")
+            ->assertSee('月パスを継続する（')
+            ->assertSee('¥'.number_format($price).'</span>）', false)
+            ->assertSee('name="price" form="renew-form"', false)
             ->assertSee('継続後の期間：2026/12/17 〜 2027/01/16')
             ->assertSee('form="renew-form"', false)
             ->assertSee(':disabled="changed"', false)
