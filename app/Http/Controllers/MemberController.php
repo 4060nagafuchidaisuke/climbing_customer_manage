@@ -11,6 +11,7 @@ use App\Services\MemberPlanService;
 use App\Services\MemberRegistrationService;
 use DomainException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class MemberController extends Controller
 {
@@ -130,39 +131,34 @@ class MemberController extends Controller
         // プランに関わる項目は会員情報とは別に扱うので分離する
         unset($validated['plan_type'], $validated['plan_price'], $validated['void_current_plan'], $validated['plan_start_date'], $validated['plan_end_date']);
 
-        // 会員情報の編集
-        $member->update($validated);
-
-        // プラン変更：現在のプランと異なる場合のみ実行
         $planType = $request->enum('plan_type', PlanType::class);
-        $currentPlanType = $member->activePlan?->plan->plan_type;
-        $changesPlan = $planType !== null && $planType !== $currentPlanType;
 
-        // 今の期間パスの開始日・終了日の修正（別のプランに変えるときは新しいプランになるので直さない）
-        if (! $changesPlan && $request->filled(['plan_start_date', 'plan_end_date'])) {
-            $service->updateCurrentDates($member, $request->input('plan_start_date'), $request->input('plan_end_date'));
-        }
+        // 会員情報の更新とプランの変更は1つの取引にする（プランの変更が失敗したら、会員情報の変更も元に戻す）
+        try {
+            DB::transaction(function () use ($request, $member, $service, $validated, $planType) {
+                // 会員情報の編集
+                $member->update($validated);
 
-        // プラン変更（選択されていれば既存の仕組みに委譲）
-        if ($changesPlan) {
-            try {
-                // 料金欄が空なら料金表どおり（月パスは継続割も自動）
-                $price = $request->filled('plan_price') ? $request->integer('plan_price') : null;
-                // 「今のプランは入力ミス」にチェックがあれば、前のプランを売上から外す
-                $service->change($member, $planType, $price, $request->boolean('void_current_plan'));
-            } catch (DomainException $e) {
-                return back()->with('error', $e->getMessage())->withInput();
-            }
+                // プラン変更：現在のプランと異なる場合のみ実行
+                $currentPlanType = $member->activePlan?->plan->plan_type;
+                $changesPlan = $planType !== null && $planType !== $currentPlanType;
+
+                // 今の期間パスの開始日・終了日の修正（別のプランに変えるときは新しいプランになるので直さない）
+                if (! $changesPlan && $request->filled(['plan_start_date', 'plan_end_date'])) {
+                    $service->updateCurrentDates($member, $request->input('plan_start_date'), $request->input('plan_end_date'));
+                }
+
+                if ($changesPlan) {
+                    // 料金欄が空なら料金表どおり（月パスは継続割も自動）
+                    $price = $request->filled('plan_price') ? $request->integer('plan_price') : null;
+                    // 「今のプランは入力ミス」にチェックがあれば、前のプランを売上から外す
+                    $service->change($member, $planType, $price, $request->boolean('void_current_plan'));
+                }
+            });
+        } catch (DomainException $e) {
+            return back()->with('error', $e->getMessage())->withInput();
         }
 
         return redirect()->route('members.show', $member)->with('success', '会員情報を更新しました');
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Member $member)
-    {
-        //
     }
 }

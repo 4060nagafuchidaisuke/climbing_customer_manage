@@ -112,7 +112,7 @@ echo "  $(grep 'バックアップ成功' "$LOG" | tail -n 1 | sed 's/^.*バッ�
 echo ""
 echo "▶ バックアップを DB に戻しています…（数十秒かかることがあります）"
 gunzip -c "$WORK/restore.sql.gz" \
-  | docker compose exec -T mysql sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' 2>"$HOME/backup_logs/last_restore_error.txt"
+  | docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u"$MYSQL_USER" "$MYSQL_DATABASE"' 2>"$HOME/backup_logs/last_restore_error.txt"
 STATUSES=("${PIPESTATUS[@]}")
 if [ "${STATUSES[0]}" -ne 0 ] || [ "${STATUSES[1]}" -ne 0 ]; then
   log "詳細: $(cat "$HOME/backup_logs/last_restore_error.txt")"
