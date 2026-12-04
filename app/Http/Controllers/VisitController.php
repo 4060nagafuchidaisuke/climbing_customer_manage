@@ -22,9 +22,12 @@ class VisitController extends Controller
      */
     public function checkout(Visit $visit)
     {
-        //
-        $visit->update(['check_out_at' => now(),
-        ]);
+        // 退店済みならもう一度は退店しない（退店時刻が上書きされないように）
+        if ($visit->check_out_at !== null) {
+            return redirect()->route('visits.index')->with('error', 'この来店はすでに退店済みです');
+        }
+
+        $visit->update(['check_out_at' => now()]);
 
         return redirect()->route('visits.index')->with('success', '退店処理が完了しました');
     }

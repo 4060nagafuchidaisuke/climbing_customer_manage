@@ -4,13 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Enums\PlanType;
 use App\Enums\PriceTier;
+use App\Http\Requests\SalesReportRequest;
 use App\Services\SalesReportService;
-use Illuminate\Http\Request;
 
 class SalesReportController extends Controller
 {
     // sales\index.bladeへPモデルの値を渡す
-    public function index(Request $request, SalesReportService $service)
+    public function index(SalesReportRequest $request, SalesReportService $service)
     {
         // 集計検索機能
         $from = $request->input('from', now()->startOfMonth()->format('Y-m-d'));
@@ -26,7 +26,7 @@ class SalesReportController extends Controller
         return view('sales.index', compact('from', 'to', 'daily', 'month', 'byPlanType', 'byPriceTier', 'summary'));
     }
 
-    public function details(Request $request, SalesReportService $service)
+    public function details(SalesReportRequest $request, SalesReportService $service)
     {
         $date = $request->input('date');
         $month = $request->input('month');

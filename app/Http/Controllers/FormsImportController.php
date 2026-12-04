@@ -54,7 +54,13 @@ class FormsImportController extends Controller
 
         // チェックのみ：ファイルは預かったままにして、結果を見てから取り込めるようにする
         if ($request->boolean('dry_run')) {
-            $result = $this->service->import(Storage::disk('local')->path($path), dryRun: true);
+            try {
+                $result = $this->service->import(Storage::disk('local')->path($path), dryRun: true);
+            } catch (\Throwable $e) {
+                // チェックの途中で失敗したら、預からずにすぐ消す（個人情報を残さない）
+                Storage::disk('local')->delete($path);
+                throw $e;
+            }
 
             // チェック結果も一緒に預かる（画面を再読み込みしても結果とボタンが消えないように）
             session([self::PENDING_KEY => [

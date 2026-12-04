@@ -35,10 +35,11 @@ Route::middleware('auth')->group(function () {
     // 登録（store）だけは二度押し対策で別に定義する：同じセッションの2回目は1回目が終わるまで待たせる（->block）。
     // 1回目でセッションの入力内容が消えるので、2回目は会員を作らない
     Route::post('members', [MemberController::class, 'store'])->name('members.store')->block(10, 10);
-    Route::resource('members', MemberController::class)->except(['store']);
+    // 会員の削除はまだ作っていない（中身のない destroy を外す）
+    Route::resource('members', MemberController::class)->except(['store', 'destroy']);
 
     // 会員の新規登録（店員が行う）
-    Route::post('members.confirm', [MemberController::class, 'confirm'])->name('members.confirm');
+    Route::post('members/confirm', [MemberController::class, 'confirm'])->name('members.confirm');
 
     // 会員の新規登録
     Route::get('members/{member}/register', [MemberRegistrationController::class, 'create'])->name('members.register');

@@ -40,17 +40,38 @@ fi
 
 cd "$PROJECT_DIR" || { log "プロジェクトフォルダに入れず中止"; exit 1; }
 
-docker compose exec -T mysql sh -c 'mysqldump --single-transaction --no-tablespaces -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' 2>"$ERR" | gzip > "$TMP"
+# パスワードはコマンドの引数（ps で見える）ではなく、環境変数 MYSQL_PWD で渡す
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysqldump --single-transaction --no-tablespaces -u"$MYSQL_USER" "$MYSQL_DATABASE"' 2>"$ERR" | gzip > "$TMP"
+# mysqldump 側と gzip 側の両方の結果を、1行でまとめて取っておく（次のコマンドで PIPESTATUS は消えるため）
+STATUSES=("${PIPESTATUS[@]}")
+DUMP_STATUS=${STATUSES[0]}
+GZIP_STATUS=${STATUSES[1]}
 
 # ---- 成否チェック ----
-if [ "${PIPESTATUS[0]}" -ne 0 ]; then
+if [ "$DUMP_STATUS" -ne 0 ]; then
   log "mysqldump 失敗。中止"
   log "詳細: $(cat "$ERR")"
   rm -f "$TMP"
   exit 1
 fi
+if [ "$GZIP_STATUS" -ne 0 ]; then
+  log "gzip 失敗（USB の空き容量不足など）。中止"
+  rm -f "$TMP"
+  exit 1
+fi
 if [ ! -s "$TMP" ]; then
   log "バックアップが空。中止"
+  rm -f "$TMP"
+  exit 1
+fi
+# 圧縮ファイルが壊れていないか、最後まで書けているか（mysqldump は最後に「Dump completed」と書く）
+if ! gunzip -t "$TMP" 2>/dev/null; then
+  log "バックアップの圧縮ファイルが壊れています。中止"
+  rm -f "$TMP"
+  exit 1
+fi
+if ! gunzip -c "$TMP" | tail -n 1 | grep -q "Dump completed"; then
+  log "バックアップが途中で切れています（Dump completed がない）。中止"
   rm -f "$TMP"
   exit 1
 fi
