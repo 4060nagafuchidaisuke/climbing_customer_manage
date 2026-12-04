@@ -203,9 +203,10 @@
     <script>
         // 自動リロード機能（10m）
         document.addEventListener('DOMContentLoaded', () => {
-            window.Echo.channel('visits')
-                .listen('CheckedIn', (e)=>{console.log('CheckedIn received!', e); location.reload();})
-                .listen('CheckedOut', (e)=>{location.reload();});
+            // 入退店があったら再読み込み（非公開チャンネル。ログイン中のスタッフだけが聞ける）
+            window.Echo.private('visits')
+                .listen('CheckedIn', () => location.reload())
+                .listen('CheckedOut', () => location.reload());
             setInterval(() => {
                 location.reload();
             }, 100000);
