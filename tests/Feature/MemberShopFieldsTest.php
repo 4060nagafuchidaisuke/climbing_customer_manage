@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\ClimbingLevel;
 use App\Enums\ResidenceArea;
+use App\Http\Middleware\EnsureGuestFormOpened;
 use App\Models\Member;
 use App\Models\Staff;
 use App\Services\MemberRegistrationService;
@@ -63,7 +64,8 @@ class MemberShopFieldsTest extends TestCase
 
     public function test_お客さん登録も_forms_の必須項目だけで確認画面に進める(): void
     {
-        $this->post(route('register.guest.confirm'), $this->requiredOnly())
+        $this->withSession([EnsureGuestFormOpened::SESSION_KEY => true])
+            ->post(route('register.guest.confirm'), $this->requiredOnly())
             ->assertSessionHasNoErrors()
             ->assertOk()
             ->assertSee('佐賀県内');

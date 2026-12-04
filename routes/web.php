@@ -16,6 +16,7 @@ use App\Http\Controllers\SalesReportController;
 use App\Http\Controllers\SponsorController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\VisitController;
+use App\Http\Middleware\EnsureGuestFormOpened;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -31,7 +32,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/members/register-qr', [QRController::class, 'show'])->name('members.register_qr');
 
     // 会員情報
-    Route::resource('members', MemberController::class);
+    // 登録（store）だけは二度押し対策で別に定義する：同じセッションの2回目は1回目が終わるまで待たせる（->block）。
+    // 1回目でセッションの入力内容が消えるので、2回目は会員を作らない
+    Route::post('members', [MemberController::class, 'store'])->name('members.store')->block(10, 10);
+    Route::resource('members', MemberController::class)->except(['store']);
 
     // 会員の新規登録（店員が行う）
     Route::post('members.confirm', [MemberController::class, 'confirm'])->name('members.confirm');
@@ -46,7 +50,7 @@ Route::middleware('auth')->group(function () {
     Route::post('members/{member}/plans', [MemberPlanController::class, 'store'])->name('members.plans.store');
 
     // 期間パスの継続（同じパスで次の期間を作る）
-    Route::post('members/{member}/plans/renew', [MemberPlanController::class, 'renew'])->name('members.plans.renew');
+    Route::post('members/{member}/plans/renew', [MemberPlanController::class, 'renew'])->name('members.plans.renew')->block(10, 10);
 
     // 来退店受付
     Route::post('/checkin/search', [VisitController::class, 'search'])->name('visits.search');
@@ -66,10 +70,8 @@ Route::middleware('auth')->group(function () {
     // お知らせ画面表示
     Route::resource('notices', NoticeController::class)->except(['show']);
 
-    // ログイン中のスタッフが自分のメールアドレスやパスワードを変更するため
+    // ログイン中のスタッフが自分のパスワードを変更するため
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
     // スタッフ管理(管理者のみ使用可能)
     Route::middleware('can:admin')->group(function () {
@@ -107,19 +109,23 @@ Route::middleware('auth')->group(function () {
 });
 
 // お客さん登録用（authグループの外（公開））
-// URLのチェック
-Route::get('/register/guest', [GuestRegistrationController::class, 'create'])->name('register.guest.form')->middleware('signed');
+// 同じ端末（IP）からは1分に20回まで（いたずらで大量に送られないように）
+Route::middleware('throttle:20,1')->group(function () {
+    // フォーム：QR の署名付き URL からだけ開ける。開いたことをセッションに記録する
+    Route::get('/register/guest', [GuestRegistrationController::class, 'create'])->name('register.guest.form')->middleware('signed');
 
-// 確認画面へ（confirm）：
-Route::post('/register/guest/confirm', [GuestRegistrationController::class, 'confirm'])->name('register.guest.confirm');
+    // 確認・保存：QR からフォームを開いた人だけ（EnsureGuestFormOpened）
+    Route::middleware(EnsureGuestFormOpened::class)->group(function () {
+        Route::post('/register/guest/confirm', [GuestRegistrationController::class, 'confirm'])->name('register.guest.confirm');
+        // 二度押し対策：同じセッションの2回目は1回目が終わるまで待たせる（1回目で入力内容が消えるので、2回目は登録しない）
+        Route::post('/register/guest/store', [GuestRegistrationController::class, 'store'])->name('register.guest.store')->block(10, 10);
+    });
 
-// 保存処理（store）
-Route::post('/register/guest/store', [GuestRegistrationController::class, 'store'])->name('register.guest.store');
+    // 完了画面（complete）
+    Route::get('/register/guest/complete', [GuestRegistrationController::class, 'complete'])->name('register.guest.complete');
 
-// 完了画面（complete）
-Route::get('/register/guest/complete', [GuestRegistrationController::class, 'complete'])->name('register.guest.complete');
-
-// セッション切れ案内（公開・保護なし）
-Route::get('/register/guest/expired', [GuestRegistrationController::class, 'expired'])->name('register.guest.expired');
+    // セッション切れ案内（公開・保護なし）
+    Route::get('/register/guest/expired', [GuestRegistrationController::class, 'expired'])->name('register.guest.expired');
+});
 
 require __DIR__.'/auth.php';

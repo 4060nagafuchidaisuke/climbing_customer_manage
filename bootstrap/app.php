@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureStaffIsActive;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -15,6 +16,11 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'admin' => EnsureUserIsAdmin::class,
+        ]);
+
+        // ログイン中に無効にされたスタッフを締め出す（すべての画面で確認する）
+        $middleware->web(append: [
+            EnsureStaffIsActive::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

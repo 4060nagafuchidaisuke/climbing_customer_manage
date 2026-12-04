@@ -39,10 +39,9 @@ class StaffService
             throw new RuntimeException('自分自身を降格させることはできません');
         }
 
-        // 最後の管理者を防御
-        if ($staff->role === StaffRole::ADMIN) {
-            $adminCount = Staff::where('role', StaffRole::ADMIN->value)->count();
-            if ($adminCount === 1) {
+        // 最後の管理者を防御（管理者のまま名前やパスワードを直すのは OK。降格するときだけ止める）
+        if ($staff->role === StaffRole::ADMIN && $data['role'] !== StaffRole::ADMIN->value) {
+            if ($this->activeAdminCount() <= 1) {
                 throw new RuntimeException('最後の管理者は降格できません。');
             }
         }
@@ -54,8 +53,7 @@ class StaffService
 
         // 最後の管理者の無効化を防御
         if ($staff->role === StaffRole::ADMIN && $staff->is_active && ! $data['is_active']) {
-            $adminCount = Staff::where('role', StaffRole::ADMIN->value)->count();
-            if ($adminCount === 1) {
+            if ($this->activeAdminCount() <= 1) {
                 throw new RuntimeException('最後の管理者を無効化することはできません。');
             }
         }
@@ -90,9 +88,9 @@ class StaffService
             throw new RuntimeException('自分自身のアカウントは削除できません。');
         }
 
-        if ($staff->role === StaffRole::ADMIN) {
-            $adminCount = Staff::where('role', StaffRole::ADMIN->value)->count();
-            if ($adminCount <= 1) {
+        // ログインできる管理者が1人もいなくならないようにする
+        if ($staff->role === StaffRole::ADMIN && $staff->is_active) {
+            if ($this->activeAdminCount() <= 1) {
                 throw new RuntimeException('最後の管理者は削除できません。');
             }
         }
@@ -110,5 +108,11 @@ class StaffService
     public function forceDelete(Staff $staff): void
     {
         $staff->forceDelete();
+    }
+
+    // ログインできる（有効な）管理者の人数
+    private function activeAdminCount(): int
+    {
+        return Staff::where('role', StaffRole::ADMIN->value)->where('is_active', true)->count();
     }
 }

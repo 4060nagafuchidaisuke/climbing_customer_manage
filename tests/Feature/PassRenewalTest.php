@@ -131,7 +131,7 @@ class PassRenewalTest extends TestCase
             ->assertSee('name="price" form="renew-form"', false)
             ->assertSee('継続後の期間：2026/12/17 〜 2027/01/16')
             ->assertSee('form="renew-form"', false)
-            ->assertSee(':disabled="changed"', false)
+            ->assertSee(':disabled="changed || sending"', false)
             ->assertSee('value="2026-11-16"', false); // 開始日の入力欄
     }
 

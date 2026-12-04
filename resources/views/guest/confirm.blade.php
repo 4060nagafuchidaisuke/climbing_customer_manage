@@ -147,15 +147,16 @@
 
                     {{-- ボタン --}}
                     <div class="flex justify-between items-center">
-                        {{-- 修正する（★3：session の署名付きURLで create へ戻る） --}}
-                        <a href="{{ session('guest_signed_url') }}"
+                        {{-- 修正する（サーバーで作った署名付きURLで create へ戻る） --}}
+                        <a href="{{ $backUrl }}"
                         class="px-4 py-2 bg-gray-200 text-gray-700 text-sm rounded-md
                                 hover:bg-gray-300 transition">
                             修正する
                         </a>
 
                         {{-- この内容で登録する（store へ POST／hidden 不要＝session から読む） --}}
-                        <form method="POST" action="{{ route('register.guest.store') }}">
+                        {{-- 二度押し対策：送信したらボタンを押せなくする --}}
+                        <form method="POST" action="{{ route('register.guest.store') }}" onsubmit="this.querySelector('button[type=submit]').disabled = true">
                             @csrf
                             <button type="submit"
                                     class="px-6 py-2 bg-slate-700 text-white text-sm rounded-md

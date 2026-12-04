@@ -77,6 +77,10 @@ class MemberPlan extends Model
         if ($this->end_date !== null && $this->end_date->lt(today())) {
             return PlanStatus::EXPIRED;
         }
+        // 1日利用・120分利用（終了日なし）は、使った当日だけ。翌日からは期限切れ
+        if ($this->end_date === null && $this->start_date !== null && $this->start_date->lt(today())) {
+            return PlanStatus::EXPIRED;
+        }
 
         return PlanStatus::ACTIVE;
     }
@@ -109,10 +113,12 @@ class MemberPlan extends Model
      * Scope(CRUD処理)
      */
     // 有効なプランのみ（Member::activePlan から呼ばれる）
+    // 期間パスは終了日の当日まで、1日利用・120分利用（終了日なし）は使った当日だけ
     public function scopeActive(Builder $query): Builder
     {
         return $query->whereNull('cancelled_at')->where(function ($q) {
-            $q->whereDate('end_date', '>=', now())->orWhereNull('end_date');
+            $q->whereDate('end_date', '>=', today())
+                ->orWhere(fn ($q) => $q->whereNull('end_date')->whereDate('start_date', '>=', today()));
         });
     }
 }
